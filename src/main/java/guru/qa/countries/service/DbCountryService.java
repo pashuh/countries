@@ -3,15 +3,17 @@ package guru.qa.countries.service;
 import guru.qa.countries.data.CountryEntity;
 import guru.qa.countries.data.CountryRepository;
 import guru.qa.countries.domain.Country;
-import guru.qa.countries.dto.CountryDto;
+import guru.qa.countries.domain.CountryRequest;
+import guru.qa.countries.exception.CountryAlreadyExistsException;
+import guru.qa.countries.exception.CountryNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Component
+@Transactional
 public class DbCountryService implements CountryService{
 
     private final CountryRepository countryRepository;
@@ -22,31 +24,30 @@ public class DbCountryService implements CountryService{
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Country> allCountries() {
         return countryRepository.findAll()
                 .stream()
                 .map(fe -> {
                     return new Country(
-                            fe.getCode(),
                             fe.getName(),
+                            fe.getCode(),
                             fe.getCoordinates()
                     );
                 }).toList();
    }
 
     @Override
-    public Country updateCountry(String code, CountryDto countryDto) {
-        CountryEntity entity = countryRepository.findByCode(code)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Страна с кодом: " + code + " не найдена"
-                ));
+    public Country updateCountry(CountryRequest countryRequest) {
+        CountryEntity entity = countryRepository.findByCode(countryRequest.code())
+                .orElseThrow(() -> new CountryNotFoundException(countryRequest.code()));
 
-        if(countryDto.name()!=null) {
-            entity.setName(countryDto.name());
+        if(countryRequest.name()!=null) {
+            entity.setName(countryRequest.name());
         }
 
-        if(countryDto.coordinates()!=null) {
-            entity.setCoordinates(countryDto.coordinates());
+        if(countryRequest.coordinates()!=null) {
+            entity.setCoordinates(countryRequest.coordinates());
         }
 
         CountryEntity savedEntity = countryRepository.save(entity);
@@ -54,17 +55,14 @@ public class DbCountryService implements CountryService{
     }
 
     @Override
-    public Country addCountry(CountryDto countryDto) {
-        if(countryRepository.findByCode(countryDto.code()).isPresent()) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Страна с кодом: " + countryDto.code() +
-                    " уже существует"
-            );
+    public Country addCountry(CountryRequest countryRequest) {
+        if(countryRepository.findByCode(countryRequest.code()).isPresent()) {
+            throw new CountryAlreadyExistsException(countryRequest.code());
         }
         CountryEntity entity = new CountryEntity();
-        entity.setName(countryDto.name());
-        entity.setCode(countryDto.code());
-        entity.setCoordinates(countryDto.coordinates());
+        entity.setName(countryRequest.name());
+        entity.setCode(countryRequest.code());
+        entity.setCoordinates(countryRequest.coordinates());
 
         CountryEntity savedEntity = countryRepository.save(entity);
         return  Country.fromEntity(savedEntity);

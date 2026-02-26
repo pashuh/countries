@@ -1,7 +1,7 @@
 package guru.qa.countries.service;
 
 import guru.qa.countries.domain.Country;
-import guru.qa.countries.dto.CountryDto;
+import guru.qa.countries.domain.CountryRequest;
 
 import java.util.List;
 
@@ -9,7 +9,7 @@ public interface CountryService {
 
     List<Country> allCountries();
 
-    Country updateCountry(String code, CountryDto countryDto);
+    Country updateCountry(CountryRequest countryDto);
 
-    Country addCountry(CountryDto countryDto);
+    Country addCountry(CountryRequest countryDto);
 }
